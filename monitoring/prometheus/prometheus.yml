@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: 'auth'
+    static_configs:
+      - targets: ['auth:5001']
+  - job_name: 'product'
+    static_configs:
+      - targets: ['product:5002']
+  - job_name: 'order'
+    static_configs:
+      - targets: ['order:5003']
+  - job_name: 'payment'
+    static_configs:
+      - targets: ['payment:5004']
+  - job_name: 'notification'
+    static_configs:
+      - targets: ['notification:5005']
+  - job_name: 'user-profile'
+    static_configs:
+      - targets: ['user-profile:5006']
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

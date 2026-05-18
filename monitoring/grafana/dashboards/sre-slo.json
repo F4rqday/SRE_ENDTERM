@@ -1,0 +1,86 @@
+{
+  "id": null,
+  "uid": "sre-slo-dash",
+  "title": "SRE SLI/SLO Dashboard",
+  "tags": ["sre"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Services UP",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(up)", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Total Orders Created",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "orders_created_total", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Total Payments OK",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "payments_succeeded_total", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Notifications Sent",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "notifications_sent_total", "refId": "A" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Request Rate (req/s) per Service",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        { "expr": "sum(rate(auth_requests_total[1m]))", "legendFormat": "auth", "refId": "A" },
+        { "expr": "sum(rate(product_requests_total[1m]))", "legendFormat": "product", "refId": "B" },
+        { "expr": "sum(rate(order_requests_total[1m]))", "legendFormat": "order", "refId": "C" },
+        { "expr": "sum(rate(payment_requests_total[1m]))", "legendFormat": "payment", "refId": "D" },
+        { "expr": "sum(rate(notification_requests_total[1m]))", "legendFormat": "notification", "refId": "E" },
+        { "expr": "sum(rate(user_profile_requests_total[1m]))", "legendFormat": "user-profile", "refId": "F" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 Latency (s) — SLO ≤ 0.2s",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(auth_request_latency_seconds_bucket[1m])))", "legendFormat": "auth p95", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(product_request_latency_seconds_bucket[1m])))", "legendFormat": "product p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(order_request_latency_seconds_bucket[1m])))", "legendFormat": "order p95", "refId": "C" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(payment_request_latency_seconds_bucket[1m])))", "legendFormat": "payment p95", "refId": "D" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Error Rate (5xx / total) — SLO ≤ 1%",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        { "expr": "sum(rate(order_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum(rate(order_requests_total[1m])), 0.001)", "legendFormat": "order error %", "refId": "A" },
+        { "expr": "sum(rate(auth_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum(rate(auth_requests_total[1m])), 0.001)", "legendFormat": "auth error %", "refId": "B" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Service Availability (up)",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        { "expr": "up", "legendFormat": "{{job}}", "refId": "A" }
+      ]
+    }
+  ]
+}

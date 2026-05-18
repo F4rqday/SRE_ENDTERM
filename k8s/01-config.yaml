@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sre-config
+  namespace: sre
+data:
+  DB_HOST: "postgres"
+  DB_NAME: "sredb"
+  PRODUCT_URL: "http://product:5002"
+  PAYMENT_URL: "http://payment:5004"
+  NOTIFICATION_URL: "http://notification:5005"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sre-secret
+  namespace: sre
+type: Opaque
+stringData:
+  DB_USER: "sre"
+  DB_PASS: "srepass"

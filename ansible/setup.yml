@@ -1,0 +1,85 @@
+---
+# =============================================================================
+# Ansible playbook: provision a host and deploy the SRE stack.
+# Run with:
+#   ansible-playbook -i inventory.ini setup.yml
+# =============================================================================
+- name: Install Docker and prepare host
+  hosts: all
+  become: yes
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    - name: Install prerequisites
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - python3-pip
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Docker (using convenience script)
+      shell: |
+        if ! command -v docker >/dev/null 2>&1; then
+          curl -fsSL https://get.docker.com | sh
+        fi
+      args:
+        executable: /bin/bash
+
+    - name: Ensure docker service is running
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add user to docker group
+      user:
+        name: "{{ ansible_user_id }}"
+        groups: docker
+        append: yes
+      when: ansible_user_id != "root"
+
+- name: Deploy SRE microservices stack
+  hosts: all
+  tasks:
+    - name: Make sure project dir exists on host
+      file:
+        path: /opt/sre-project
+        state: directory
+        mode: '0755'
+      become: yes
+
+    - name: Copy project files to host
+      synchronize:
+        src: "{{ playbook_dir }}/.."
+        dest: /opt/sre-project/
+        delete: no
+        recursive: yes
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=ansible"
+          - "--exclude=terraform/.terraform"
+
+    - name: Build and start the stack with docker compose
+      shell: |
+        cd /opt/sre-project
+        docker compose down --remove-orphans || true
+        docker compose up -d --build
+      args:
+        executable: /bin/bash
+
+    - name: Wait until frontend is healthy
+      uri:
+        url: "http://localhost:8080/healthz"
+        status_code: 200
+      retries: 12
+      delay: 5
+      register: probe
+      until: probe.status == 200

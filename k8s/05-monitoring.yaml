@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: sre
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+    scrape_configs:
+      - job_name: 'auth'
+        static_configs: [{ targets: ['auth:5001'] }]
+      - job_name: 'product'
+        static_configs: [{ targets: ['product:5002'] }]
+      - job_name: 'order'
+        static_configs: [{ targets: ['order:5003'] }]
+      - job_name: 'payment'
+        static_configs: [{ targets: ['payment:5004'] }]
+      - job_name: 'notification'
+        static_configs: [{ targets: ['notification:5005'] }]
+      - job_name: 'user-profile'
+        static_configs: [{ targets: ['user-profile:5006'] }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus, namespace: sre }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.51.0
+          ports: [{ containerPort: 9090 }]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+      volumes:
+        - name: config
+          configMap: { name: prometheus-config }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, namespace: sre }
+spec:
+  type: NodePort
+  selector: { app: prometheus }
+  ports:
+    - port: 9090
+      targetPort: 9090
+      nodePort: 30090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: sre }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata: { labels: { app: grafana } }
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:10.4.0
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: GF_SECURITY_ADMIN_USER,     value: admin }
+            - { name: GF_SECURITY_ADMIN_PASSWORD, value: admin }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana, namespace: sre }
+spec:
+  type: NodePort
+  selector: { app: grafana }
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30030

@@ -1,0 +1,157 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: sredb
+      POSTGRES_USER: sre
+      POSTGRES_PASSWORD: srepass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sre -d sredb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [sre-net]
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  auth:
+    build: ./services/auth
+    image: sre/auth:latest
+    environment:
+      DB_HOST: postgres
+      DB_NAME: sredb
+      DB_USER: sre
+      DB_PASS: srepass
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sre-net]
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+
+  product:
+    build: ./services/product
+    image: sre/product:latest
+    environment:
+      DB_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sre-net]
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  order:
+    build: ./services/order
+    image: sre/order:latest
+    environment:
+      DB_HOST: postgres
+      PRODUCT_URL: http://product:5002
+      PAYMENT_URL: http://payment:5004
+      NOTIFICATION_URL: http://notification:5005
+      BREAK_DB: "${BREAK_DB:-false}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sre-net]
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  payment:
+    build: ./services/payment
+    image: sre/payment:latest
+    networks: [sre-net]
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  notification:
+    build: ./services/notification
+    image: sre/notification:latest
+    networks: [sre-net]
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  user-profile:
+    build: ./services/user-profile
+    image: sre/user-profile:latest
+    environment:
+      DB_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sre-net]
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  frontend:
+    build: ./services/frontend
+    image: sre/frontend:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - auth
+      - product
+      - order
+      - payment
+      - notification
+      - user-profile
+    networks: [sre-net]
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    ports:
+      - "9090:9090"
+    networks: [sre-net]
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks: [sre-net]
+
+volumes:
+  pgdata:
+  grafana-data:
+
+networks:
+  sre-net:
+    driver: bridge

@@ -1,0 +1,248 @@
+---
+# ========== AUTH ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: sre
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: auth } }
+  template:
+    metadata:
+      labels: { app: auth }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5001"
+    spec:
+      containers:
+        - name: auth
+          image: sre/auth:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5001 }]
+          envFrom:
+            - configMapRef: { name: sre-config }
+            - secretRef:    { name: sre-secret }
+          readinessProbe:
+            httpGet: { path: /ready, port: 5001 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 5001 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: auth, namespace: sre }
+spec:
+  selector: { app: auth }
+  ports: [{ port: 5001, targetPort: 5001 }]
+---
+# ========== PRODUCT ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: product, namespace: sre }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: product } }
+  template:
+    metadata:
+      labels: { app: product }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5002"
+    spec:
+      containers:
+        - name: product
+          image: sre/product:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5002 }]
+          envFrom:
+            - configMapRef: { name: sre-config }
+            - secretRef:    { name: sre-secret }
+          readinessProbe: { httpGet: { path: /ready, port: 5002 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /health, port: 5002 }, initialDelaySeconds: 10, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: product, namespace: sre }
+spec:
+  selector: { app: product }
+  ports: [{ port: 5002, targetPort: 5002 }]
+---
+# ========== ORDER ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: order, namespace: sre }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: order } }
+  template:
+    metadata:
+      labels: { app: order }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5003"
+    spec:
+      containers:
+        - name: order
+          image: sre/order:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5003 }]
+          envFrom:
+            - configMapRef: { name: sre-config }
+            - secretRef:    { name: sre-secret }
+          env:
+            - name: BREAK_DB
+              value: "false"   # flip to "true" + kubectl apply to simulate incident
+          readinessProbe: { httpGet: { path: /ready, port: 5003 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /health, port: 5003 }, initialDelaySeconds: 10, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "500m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: order, namespace: sre }
+spec:
+  selector: { app: order }
+  ports: [{ port: 5003, targetPort: 5003 }]
+---
+# ========== PAYMENT ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: payment, namespace: sre }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: payment } }
+  template:
+    metadata:
+      labels: { app: payment }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5004"
+    spec:
+      containers:
+        - name: payment
+          image: sre/payment:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5004 }]
+          readinessProbe: { httpGet: { path: /ready, port: 5004 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /health, port: 5004 }, initialDelaySeconds: 10, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: payment, namespace: sre }
+spec:
+  selector: { app: payment }
+  ports: [{ port: 5004, targetPort: 5004 }]
+---
+# ========== NOTIFICATION ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification, namespace: sre }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification } }
+  template:
+    metadata:
+      labels: { app: notification }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5005"
+    spec:
+      containers:
+        - name: notification
+          image: sre/notification:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5005 }]
+          readinessProbe: { httpGet: { path: /ready, port: 5005 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /health, port: 5005 }, initialDelaySeconds: 10, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "30m",  memory: "48Mi" }
+            limits:   { cpu: "200m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification, namespace: sre }
+spec:
+  selector: { app: notification }
+  ports: [{ port: 5005, targetPort: 5005 }]
+---
+# ========== USER-PROFILE ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: user-profile, namespace: sre }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: user-profile } }
+  template:
+    metadata:
+      labels: { app: user-profile }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5006"
+    spec:
+      containers:
+        - name: user-profile
+          image: sre/user-profile:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5006 }]
+          envFrom:
+            - configMapRef: { name: sre-config }
+            - secretRef:    { name: sre-secret }
+          readinessProbe: { httpGet: { path: /ready, port: 5006 }, initialDelaySeconds: 5, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /health, port: 5006 }, initialDelaySeconds: 10, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "300m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: user-profile, namespace: sre }
+spec:
+  selector: { app: user-profile }
+  ports: [{ port: 5006, targetPort: 5006 }]
+---
+# ========== FRONTEND ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: frontend, namespace: sre }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: frontend } }
+  template:
+    metadata:
+      labels: { app: frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: sre/frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 80 }]
+          readinessProbe: { httpGet: { path: /healthz, port: 80 }, initialDelaySeconds: 3, periodSeconds: 10 }
+          livenessProbe:  { httpGet: { path: /healthz, port: 80 }, initialDelaySeconds: 5, periodSeconds: 15 }
+          resources:
+            requests: { cpu: "20m",  memory: "32Mi" }
+            limits:   { cpu: "100m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: frontend, namespace: sre }
+spec:
+  type: NodePort
+  selector: { app: frontend }
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

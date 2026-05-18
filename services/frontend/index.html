@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SRE Demo Shop</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; color: #222; }
+  h1 { border-bottom: 2px solid #333; padding-bottom: 6px; }
+  section { margin: 24px 0; padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
+  button { padding: 6px 12px; cursor: pointer; }
+  pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+  .ok { color: #060; }
+  .err { color: #c00; }
+</style>
+</head>
+<body>
+  <h1>SRE Demo Shop</h1>
+  <p>This frontend talks to 6 microservices through Nginx reverse proxy.</p>
+
+  <section>
+    <h3>1. Register / Login (Auth Service)</h3>
+    <input id="u" placeholder="username" value="alice" />
+    <input id="p" placeholder="password" type="password" value="secret" />
+    <button onclick="register()">Register</button>
+    <button onclick="login()">Login</button>
+    <pre id="authOut"></pre>
+  </section>
+
+  <section>
+    <h3>2. Products (Product Service)</h3>
+    <button onclick="loadProducts()">List products</button>
+    <pre id="prodOut"></pre>
+  </section>
+
+  <section>
+    <h3>3. Place an order (Order → Product → Payment → Notification)</h3>
+    <input id="pid" placeholder="product id" value="1" />
+    <input id="qty" placeholder="quantity" value="1" />
+    <button onclick="placeOrder()">Buy</button>
+    <pre id="orderOut"></pre>
+  </section>
+
+  <section>
+    <h3>4. Notifications inbox</h3>
+    <button onclick="loadInbox()">Refresh inbox</button>
+    <pre id="inboxOut"></pre>
+  </section>
+
+  <section>
+    <h3>5. Profile</h3>
+    <input id="profName" placeholder="display name" value="Alice Wonder" />
+    <input id="profEmail" placeholder="email" value="alice@example.com" />
+    <button onclick="saveProfile()">Save profile (user_id=1)</button>
+    <button onclick="loadProfile()">Load profile</button>
+    <pre id="profOut"></pre>
+  </section>
+
+<script>
+async function call(url, opts) {
+  try {
+    const r = await fetch(url, opts);
+    const text = await r.text();
+    try { return { status: r.status, body: JSON.parse(text) }; }
+    catch { return { status: r.status, body: text }; }
+  } catch (e) { return { status: 0, body: String(e) }; }
+}
+const j = (x) => JSON.stringify(x, null, 2);
+
+async function register() {
+  const r = await call("/api/auth/register", { method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({username: u.value, password: p.value}) });
+  authOut.textContent = r.status + " " + j(r.body);
+}
+async function login() {
+  const r = await call("/api/auth/login", { method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({username: u.value, password: p.value}) });
+  authOut.textContent = r.status + " " + j(r.body);
+}
+async function loadProducts() {
+  const r = await call("/api/product/products");
+  prodOut.textContent = r.status + " " + j(r.body);
+}
+async function placeOrder() {
+  const r = await call("/api/order/orders", { method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({user_id: 1, product_id: parseInt(pid.value), quantity: parseInt(qty.value)}) });
+  orderOut.textContent = r.status + " " + j(r.body);
+  orderOut.className = r.status >= 400 ? "err" : "ok";
+}
+async function loadInbox() {
+  const r = await call("/api/notification/inbox");
+  inboxOut.textContent = r.status + " " + j(r.body);
+}
+async function saveProfile() {
+  const r = await call("/api/profile/profiles", { method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({user_id: 1, display_name: profName.value, email: profEmail.value}) });
+  profOut.textContent = r.status + " " + j(r.body);
+}
+async function loadProfile() {
+  const r = await call("/api/profile/profiles/1");
+  profOut.textContent = r.status + " " + j(r.body);
+}
+</script>
+</body>
+</html>

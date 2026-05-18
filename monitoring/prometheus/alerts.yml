@@ -1,0 +1,40 @@
+groups:
+  - name: sre-slo-alerts
+    rules:
+      # ---- Availability SLO: each service must respond to scrape ----
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is DOWN"
+          description: "Prometheus has been unable to scrape {{ $labels.job }} for >30s."
+
+      # ---- Error rate SLO: <= 1% over 2 minutes ----
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum by (job) (rate(auth_requests_total{status=~"5.."}[2m]))
+            + sum by (job) (rate(product_requests_total{status=~"5.."}[2m]))
+            + sum by (job) (rate(order_requests_total{status=~"5.."}[2m]))
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate on {{ $labels.job }}"
+          description: "More than 0.05 errors/sec in the last 2 minutes."
+
+      # ---- Latency SLO: <= 200ms (p95) for order service ----
+      - alert: HighOrderLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(order_request_latency_seconds_bucket[2m]))
+          ) > 0.2
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Order p95 latency above 200ms SLO"
+          description: "Order service p95 latency exceeded 200ms for 1 minute."
